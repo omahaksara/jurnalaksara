@@ -36,11 +36,19 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     load_dotenv(BASE_DIR / ".env")
     args = parse_args()
+    model = args.model or os.getenv("MAGIC_HOUR_VIDEO_MODEL", "wan-2.2")
+    if model == "wan-2.2" and not (3 <= args.seconds <= 10 or args.seconds == 15):
+        print("Untuk Wan 2.2, pilih durasi 3–10 atau 15 detik.", file=sys.stderr)
+        return 2
+    if not 3 <= args.seconds <= 15:
+        print("Pilih durasi video antara 3 dan 15 detik.", file=sys.stderr)
+        return 2
+
     api_key = os.getenv("MAGIC_HOUR_API_KEY", "").strip()
     if not api_key:
         print(
             "ERROR: MAGIC_HOUR_API_KEY belum diisi di ai-hub/.env. "
-            "Buat key di https://magichour.ai/developer",
+            "Buat key di https://magichour.ai/developer?tab=api-keys",
             file=sys.stderr,
         )
         return 2
@@ -54,9 +62,6 @@ def main() -> int:
         )
         return 2
 
-    if not 3 <= args.seconds <= 15:
-        print("Untuk preset Wan 2.2, durasi harus 3–15 detik.", file=sys.stderr)
-        return 2
     if args.resolution != "480p":
         print(
             "Preset gratis/hemat AI Hub memakai 480p. Resolusi lebih tinggi mungkin "
@@ -66,7 +71,6 @@ def main() -> int:
         return 2
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    model = args.model or os.getenv("MAGIC_HOUR_VIDEO_MODEL", "wan-2.2")
     try:
         client = Client(token=api_key)
         print(f"Mengirim permintaan ke Magic Hour: model={model}, {args.seconds}s, {args.resolution}")

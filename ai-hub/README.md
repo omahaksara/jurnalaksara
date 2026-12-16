@@ -21,7 +21,7 @@ Tidak ada API key yang ditanam dalam source code. Jangan pernah commit file `.en
 - Python 3.10+
 - Gemini API key dari [Google AI Studio](https://aistudio.google.com/app/apikey)
 - Pollinations API key dari [Pollinations](https://enter.pollinations.ai/) (opsional)
-- Magic Hour API key dari [Developer Dashboard](https://magichour.ai/developer) (opsional, untuk video)
+- Magic Hour API key dari [API Keys](https://magichour.ai/developer?tab=api-keys) (opsional, untuk video)
 
 Dari root repository:
 
@@ -129,7 +129,7 @@ python video.py --prompt "A cinematic aerial view of green rice fields at sunris
 
 Pengaturan default:
 - Model: `wan-2.2` (dapat diubah melalui `MAGIC_HOUR_VIDEO_MODEL`).
-- Durasi: 5 detik.
+- Durasi: 5 detik. Untuk Wan 2.2, gunakan `--seconds` dengan nilai 3–10 atau 15 sesuai batas paket Anda.
 - Rasio: 9:16 (vertikal).
 - Resolusi: 480p untuk preset hemat.
 
