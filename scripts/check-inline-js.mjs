@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
 const html = readFileSync("index.html", "utf8");
-const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];
+const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
 
 if (scripts.length === 0) {
   throw new Error("No inline script blocks found in index.html");
@@ -14,12 +14,12 @@ for (const [index, match] of scripts.entries()) {
     encoding: "utf8",
   });
   if (result.status !== 0) {
-    process.stderr.write(result.stderr || result.stdout || `Inline script ${index + 1} failed syntax validation.\\n`);
+    process.stderr.write(result.stderr || result.stdout || `Inline script ${index + 1} failed syntax validation.\n`);
     process.exit(result.status || 1);
   }
 }
 
-const inlineScripts = scripts.map((match) => match[1]).join("\\n");
+const inlineScripts = scripts.map((match) => match[1]).join("\n");
 for (const forbidden of [".innerHTML", ".outerHTML", "insertAdjacentHTML"]) {
   if (inlineScripts.includes(forbidden)) {
     throw new Error(`Unsafe HTML injection sink remains in inline script: ${forbidden}`);
@@ -32,4 +32,4 @@ for (const required of ["textContent", "noopener noreferrer", "parsed.protocol =
   }
 }
 
-process.stdout.write(`Validated ${scripts.length} inline script block(s) and safe-rendering guards.\\n`);
+process.stdout.write(`Validated ${scripts.length} inline script block(s) and safe-rendering guards.\n`);
