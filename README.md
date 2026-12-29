@@ -29,3 +29,10 @@ node scripts/check-static-safety.mjs
 ## Pekerjaan yang belum tersedia
 
 Autentikasi pengguna, jurnal privat, penyimpanan aman per akun, ekspor/cadangan, pencarian buku, integrasi AI yang sesungguhnya, pengaturan retensi dan penghapusan data, serta pengujian privasi belum diimplementasikan. Jangan menganggap prototipe ini sebagai layanan jurnal pribadi siap produksi.
+
+
+## Batas input dan aksesibilitas
+- Pesan dibatasi hingga 2.000 karakter pada kontrol input.
+- Area percakapan memakai `aria-live="polite"` dan indikator proses memakai `role="status"` agar pembaca layar mendapat pembaruan yang wajar.
+- Pencocokan kata kunci menormalisasi huruf berdasarkan locale Indonesia; ini tetap pencocokan lokal, bukan AI.
+- Konten pengguna dan data buku dirender sebagai teks DOM; tautan buku hanya memakai HTTP/HTTPS dengan `noopener noreferrer`.
