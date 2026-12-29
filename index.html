@@ -243,10 +243,10 @@
         <div class="tagline">Perpus Rumahan & Ladang Curhat</div>
     </header>
 
-    <div id="chat-section">
+    <div id="chat-section" aria-live="polite">
         <div class="chat-bubble ai-chat">Selamat datang di Omahbuku. Ceritakan apa yang sedang menyesakkan harimu...</div>
     </div>
-    <div class="loader" id="loader">Aksara sedang meresapi ceritamu...</div>
+    <div class="loader" id="loader" role="status" aria-live="polite">Aksara sedang meresapi ceritamu...</div>
 
     <div class="library-section">
         <h3 class="section-title">Koleksi Buku</h3>
@@ -256,7 +256,7 @@
 
     <div class="input-wrapper">
         <div class="input-box">
-            <input type="text" id="user-input" placeholder="Tuliskan keresahanmu..." onkeypress="handleKey(event)">
+            <input type="text" id="user-input" maxlength="2000" placeholder="Tuliskan keresahanmu..." onkeypress="handleKey(event)">
             <button class="send-btn" onclick="processChat()">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
             </button>
@@ -353,7 +353,7 @@
         const input = document.getElementById('user-input');
         const loader = document.getElementById('loader');
         const originalText = input.value.trim();
-        const normalizedText = originalText.toLowerCase();
+        const normalizedText = originalText.toLocaleLowerCase('id');
 
         if (!originalText || !database || !Array.isArray(database.engine)) return;
 
@@ -365,7 +365,7 @@
             const found = database.engine.find(item =>
                 typeof item?.keywords === 'string'
                 && item.keywords.split(',').some(key => {
-                    const keyword = key.trim().toLowerCase();
+                    const keyword = key.trim().toLocaleLowerCase('id');
                     return keyword && normalizedText.includes(keyword);
                 })
             );
