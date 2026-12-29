@@ -243,10 +243,10 @@
         <div class="tagline">Perpus Rumahan & Ladang Curhat</div>
     </header>
 
-    <div id="chat-section">
+    <div id="chat-section" aria-live="polite">
         <div class="chat-bubble ai-chat">Selamat datang di Omahbuku. Ceritakan apa yang sedang menyesakkan harimu...</div>
     </div>
-    <div class="loader" id="loader">Aksara sedang meresapi ceritamu...</div>
+    <div class="loader" id="loader" role="status" aria-live="polite">Aksara sedang meresapi ceritamu...</div>
 
     <div class="library-section">
         <h3 class="section-title">Koleksi Buku</h3>
@@ -256,7 +256,7 @@
 
     <div class="input-wrapper">
         <div class="input-box">
-            <input type="text" id="user-input" placeholder="Tuliskan keresahanmu..." onkeypress="handleKey(event)">
+            <input type="text" id="user-input" maxlength="2000" placeholder="Tuliskan keresahanmu..." onkeypress="handleKey(event)">
             <button class="send-btn" onclick="processChat()">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
             </button>
@@ -274,63 +274,118 @@
     const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwG3WgnhuGViLobwetXVmn2mFoIXso3UXMBmhNv8346xp8gtt-Ox642ZZ4kvxEwn1CZ/exec';
     let database = null;
 
-    // Fetch Data on Load
+    // Fetch Data on Load. The Apps Script response is external input: validate it
+    // and render all titles/links as DOM properties, never as HTML strings.
     async function initApp() {
+        const slider = document.getElementById('book-slider');
         try {
-            const response = await fetch(SCRIPT_URL);
+            const response = await fetch(SCRIPT_URL, {
+                headers: { Accept: 'application/json' },
+                cache: 'no-store'
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const data = await response.json();
+            if (!data || !Array.isArray(data.library) || !Array.isArray(data.engine)) {
+                throw new Error('Format data perpustakaan tidak valid.');
+            }
             database = data;
             renderLibrary(data.library);
         } catch (e) {
             console.error("Gagal load data", e);
+            if (slider) slider.textContent = "Koleksi buku belum dapat dimuat. Coba lagi nanti.";
         }
     }
 
     function renderLibrary(books) {
         const slider = document.getElementById('book-slider');
-        slider.innerHTML = books.map(book => `
-            <div class="book-card" onclick="window.open('${book.link}', '_blank')">
-                <div class="book-cover">${book.title}</div>
-                <p>${book.title}</p>
-            </div>
-        `).join('');
+        if (!slider) return;
+        slider.replaceChildren();
+
+        if (!Array.isArray(books) || books.length === 0) {
+            slider.textContent = "Belum ada buku yang ditampilkan.";
+            return;
+        }
+
+        books.forEach(book => {
+            if (!book || typeof book.title !== 'string' || !book.title.trim()) return;
+
+            let card;
+            let safeUrl = null;
+            if (typeof book.link === 'string') {
+                try {
+                    const parsed = new URL(book.link);
+                    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') safeUrl = parsed.href;
+                } catch (_) {}
+            }
+
+            if (safeUrl) {
+                card = document.createElement('a');
+                card.href = safeUrl;
+                card.target = '_blank';
+                card.rel = 'noopener noreferrer';
+                card.setAttribute('aria-label', `Buka buku ${book.title}`);
+            } else {
+                card = document.createElement('div');
+            }
+            card.className = 'book-card';
+
+            const cover = document.createElement('div');
+            cover.className = 'book-cover';
+            cover.textContent = book.title;
+
+            const title = document.createElement('p');
+            title.textContent = book.title;
+
+            card.append(cover, title);
+            slider.appendChild(card);
+        });
     }
 
     function handleKey(e) {
         if (e.key === 'Enter') processChat();
     }
 
+    function appendChatBubble(section, className, content) {
+        const bubble = document.createElement('div');
+        bubble.className = `chat-bubble ${className}`;
+        bubble.textContent = String(content ?? '');
+        section.appendChild(bubble);
+    }
+
     function processChat() {
         const input = document.getElementById('user-input');
         const chatSection = document.getElementById('chat-section');
-        const text = input.value.trim().toLowerCase();
+        const loader = document.getElementById('loader');
+        const originalText = input.value.trim();
+        const normalizedText = originalText.toLocaleLowerCase('id');
 
-        if (!text || !database) return;
+        if (!originalText || !database || !Array.isArray(database.engine)) return;
 
-        // Add User Bubble
-        chatSection.innerHTML += `<div class="chat-bubble user-chat">${input.value}</div>`;
+        appendChatBubble(chatSection, 'user-chat', originalText);
         input.value = '';
         window.scrollTo(0, document.body.scrollHeight);
+        loader.style.display = 'block';
 
-        document.getElementById('loader').style.display = 'block';
-
-        // Logic Pencocokan Keyword
+        // Keyword matching only. This prototype does not call an AI model.
         setTimeout(() => {
-            let found = database.engine.find(item => 
-                item.keywords.split(', ').some(key => text.includes(key))
+            const found = database.engine.find(item =>
+                item &&
+                typeof item.keywords === 'string' &&
+                item.keywords.split(',').some(key => {
+                    const normalizedKey = key.trim().toLocaleLowerCase('id');
+                    return normalizedKey && normalizedText.includes(normalizedKey);
+                })
             );
 
-            let reply = "";
-            if (found) {
-                // Ambil reply_1 secara default, atau random dari reply 1-3
-                const replies = [found.reply_1, found.reply_2, found.reply_3].filter(r => r !== "");
-                reply = replies[Math.floor(Math.random() * replies.length)];
-            } else {
-                reply = "Aku mendengarmu. Terkadang tidak semua hal punya jawaban instan, tapi kamu tidak sendiri di sini.";
-            }
+            const replies = found
+                ? [found.reply_1, found.reply_2, found.reply_3].filter(reply => typeof reply === 'string' && reply.trim())
+                : [];
+            const reply = replies.length
+                ? replies[Math.floor(Math.random() * replies.length)]
+                : "Aku mendengarmu. Terkadang tidak semua hal punya jawaban instan, tapi kamu tidak sendiri di sini.";
 
-            document.getElementById('loader').style.display = 'none';
-            chatSection.innerHTML += `<div class="chat-bubble ai-chat">${reply}</div>`;
+            loader.style.display = 'none';
+            appendChatBubble(chatSection, 'ai-chat', reply);
             window.scrollTo(0, document.body.scrollHeight);
         }, 1000);
     }
