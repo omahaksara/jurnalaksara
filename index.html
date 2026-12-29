@@ -323,6 +323,8 @@
                 card.href = safeUrl;
                 card.target = '_blank';
                 card.rel = 'noopener noreferrer';
+                card.style.color = 'inherit';
+                card.style.textDecoration = 'none';
                 card.setAttribute('aria-label', `Buka buku ${book.title}`);
             } else {
                 card = document.createElement('div');
