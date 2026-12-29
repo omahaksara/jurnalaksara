@@ -274,64 +274,111 @@
     const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwG3WgnhuGViLobwetXVmn2mFoIXso3UXMBmhNv8346xp8gtt-Ox642ZZ4kvxEwn1CZ/exec';
     let database = null;
 
-    // Fetch Data on Load
     async function initApp() {
         try {
-            const response = await fetch(SCRIPT_URL);
+            const response = await fetch(SCRIPT_URL, { method: 'GET', credentials: 'omit', cache: 'no-store' });
+            if (!response.ok) throw new Error('Server data merespons HTTP ' + response.status + '.');
             const data = await response.json();
+            if (!data || !Array.isArray(data.library) || !Array.isArray(data.engine)) {
+                throw new Error('Format data perpustakaan belum sesuai.');
+            }
             database = data;
             renderLibrary(data.library);
-        } catch (e) {
-            console.error("Gagal load data", e);
+        } catch (error) {
+            console.error('Gagal memuat data perpustakaan:', error);
+            const slider = document.getElementById('book-slider');
+            if (slider) {
+                const notice = document.createElement('p');
+                notice.className = 'book-card';
+                notice.textContent = 'Koleksi buku belum dapat dimuat. Coba lagi nanti.';
+                slider.replaceChildren(notice);
+            }
         }
     }
 
     function renderLibrary(books) {
         const slider = document.getElementById('book-slider');
-        slider.innerHTML = books.map(book => `
-            <div class="book-card" onclick="window.open('${book.link}', '_blank')">
-                <div class="book-cover">${book.title}</div>
-                <p>${book.title}</p>
-            </div>
-        `).join('');
+        if (!slider) return;
+        slider.replaceChildren();
+
+        for (const book of books) {
+            const titleText = typeof book?.title === 'string' ? book.title : 'Buku tanpa judul';
+            let safeHref = '';
+            if (typeof book?.link === 'string' && book.link.trim()) {
+                try {
+                    const parsed = new URL(book.link, window.location.href);
+                    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') safeHref = parsed.href;
+                } catch (_) {
+                    safeHref = '';
+                }
+            }
+
+            const card = document.createElement(safeHref ? 'a' : 'div');
+            card.className = 'book-card';
+            if (safeHref) {
+                card.href = safeHref;
+                card.target = '_blank';
+                card.rel = 'noopener noreferrer';
+                card.style.color = 'inherit';
+                card.style.textDecoration = 'none';
+            }
+
+            const cover = document.createElement('div');
+            cover.className = 'book-cover';
+            cover.textContent = titleText;
+
+            const title = document.createElement('p');
+            title.textContent = titleText;
+
+            card.append(cover, title);
+            slider.appendChild(card);
+        }
     }
 
-    function handleKey(e) {
-        if (e.key === 'Enter') processChat();
+    function handleKey(event) {
+        if (event.key === 'Enter') processChat();
+    }
+
+    function appendChatBubble(className, message) {
+        const chatSection = document.getElementById('chat-section');
+        if (!chatSection) return;
+        const bubble = document.createElement('div');
+        bubble.className = 'chat-bubble ' + className;
+        bubble.textContent = String(message ?? '');
+        chatSection.appendChild(bubble);
+        window.scrollTo(0, document.body.scrollHeight);
     }
 
     function processChat() {
         const input = document.getElementById('user-input');
-        const chatSection = document.getElementById('chat-section');
-        const text = input.value.trim().toLowerCase();
+        const loader = document.getElementById('loader');
+        const originalText = input.value.trim();
+        const normalizedText = originalText.toLowerCase();
 
-        if (!text || !database) return;
+        if (!originalText || !database || !Array.isArray(database.engine)) return;
 
-        // Add User Bubble
-        chatSection.innerHTML += `<div class="chat-bubble user-chat">${input.value}</div>`;
+        appendChatBubble('user-chat', originalText);
         input.value = '';
-        window.scrollTo(0, document.body.scrollHeight);
+        if (loader) loader.style.display = 'block';
 
-        document.getElementById('loader').style.display = 'block';
-
-        // Logic Pencocokan Keyword
-        setTimeout(() => {
-            let found = database.engine.find(item => 
-                item.keywords.split(', ').some(key => text.includes(key))
+        window.setTimeout(() => {
+            const found = database.engine.find(item =>
+                typeof item?.keywords === 'string'
+                && item.keywords.split(',').some(key => {
+                    const keyword = key.trim().toLowerCase();
+                    return keyword && normalizedText.includes(keyword);
+                })
             );
 
-            let reply = "";
+            let reply = 'Aku mendengarmu. Terkadang tidak semua hal punya jawaban instan, tapi kamu tidak sendiri di sini.';
             if (found) {
-                // Ambil reply_1 secara default, atau random dari reply 1-3
-                const replies = [found.reply_1, found.reply_2, found.reply_3].filter(r => r !== "");
-                reply = replies[Math.floor(Math.random() * replies.length)];
-            } else {
-                reply = "Aku mendengarmu. Terkadang tidak semua hal punya jawaban instan, tapi kamu tidak sendiri di sini.";
+                const replies = [found.reply_1, found.reply_2, found.reply_3]
+                    .filter(value => typeof value === 'string' && value.trim());
+                if (replies.length) reply = replies[Math.floor(Math.random() * replies.length)];
             }
 
-            document.getElementById('loader').style.display = 'none';
-            chatSection.innerHTML += `<div class="chat-bubble ai-chat">${reply}</div>`;
-            window.scrollTo(0, document.body.scrollHeight);
+            if (loader) loader.style.display = 'none';
+            appendChatBubble('ai-chat', reply);
         }, 1000);
     }
 
